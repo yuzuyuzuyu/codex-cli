@@ -1,0 +1,31 @@
+name: PR CI
+
+# The PR gate automerge waits on: build the image exactly as it would
+# publish, run it, and check the installed codex version matches the
+# package lock. Branch protection on main requires the `build` check, so
+# it must run on every PR - do not add a paths filter, or PRs that skip it
+# (e.g. compose-only digest bumps) can never automerge.
+#
+# PRs build linux/amd64 only; arm64 goes through QEMU and would triple the
+# gate's runtime. The publish workflow builds both, so an arm64-only
+# breakage surfaces there, after merge, as a red run for a human.
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ci-build
